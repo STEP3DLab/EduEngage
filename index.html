@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EduEngage Dashboard</title>
+    <!-- Подключение шрифта Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <!-- Подключение иконок -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    
+    <style>
+        :root {
+            /* Цветовая палитра */
+            --bg-header: #38404f;
+            --bg-sidebar: #414a5a;
+            --bg-panel: #4a5464;
+            --bg-card-dark: #1b212f;
+            --bg-inner-dark: #0f1522;
+            --bg-input: #293245;
+            --bg-status-panel: #333a49;
+            
+            --text-primary: #ffffff;
+            --text-secondary: #9ca3af;
+            --text-muted: #6b7280;
+            
+            --accent-blue: #3b82f6;
+            --accent-blue-hover: #2563eb;
+            --accent-blue-muted: #335496;
+            --accent-red: #ef4444;
+            --accent-yellow: #f59e0b;
+            --accent-teal: #14b8a6;
+            --accent-purple: #8b5cf6;
+            --accent-green: #10b981;
+            
+            --border-color: rgba(255, 255, 255, 0.1);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', sans-serif;
+        }
+
+        body {
+            background-color: #2f3643;
+            color: var(--text-primary);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* --- HEADER --- */
+        .header {
+            height: 70px;
+            background-color: var(--bg-header);
+            display: flex;
+            align-items: center;
+            padding: 0 24px;
+            border-bottom: 1px solid var(--border-color);
+            flex-shrink: 0;
+            z-index: 10;
+        }
+
+        .header-close {
+            color: var(--text-secondary);
+            font-size: 20px;
+            cursor: pointer;
+            margin-right: 24px;
+        }
+
+        .header-brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-grow: 1;
+        }
+
+        .brand-icon {
+            width: 36px;
+            height: 36px;
+            background-color: #0ea5e9;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            color: white;
+        }
+
+        .brand-text h1 {
+            font-size: 16px;
+            font-weight: 600;
+            line-height: 1.2;
+        }
+
+        .brand-text p {
+            font-size: 11px;
+            color: var(--text-secondary);
+        }
+
+        .header-status {
+            background-color: rgba(0, 0, 0, 0.2);
+            padding: 8px 16px;
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            color: var(--text-secondary);
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            background-color: var(--accent-red);
+            border-radius: 50%;
+        }
+
+        /* --- MAIN LAYOUT --- */
+        .main-container {
+            display: flex;
+            flex-grow: 1;
+            overflow: hidden;
+        }
+
+        /* --- SIDEBAR --- */
+        .sidebar {
+            width: 260px;
+            background-color: var(--bg-sidebar);
+            flex-shrink: 0;
+            display: flex;
+            flex-direction: column;
+            padding: 24px 16px;
+            border-right: 1px solid var(--border-color);
+        }
+
+        .nav-menu {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-bottom: auto;
+        }
+
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            color: var(--text-secondary);
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+
+        .nav-item.active {
+            background-color: rgba(59, 130, 246, 0.15);
+            color: var(--accent-blue);
+        }
+
+        .nav-item i {
+            font-size: 20px;
+        }
+
+        .nav-item:hover:not(.active) {
+            background-color: rgba(255, 255, 255, 0.05);
+            color: var(--text-primary);
+        }
+
+        .system-status {
+            background-color: var(--bg-status-panel);
+            border-radius: 12px;
+            padding: 16px;
+        }
+
+        .system-status-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            color: var(--text-primary);
+            margin-bottom: 16px;
+            font-weight: 500;
+        }
+
+        .system-status-header i {
+            color: var(--text-secondary);
+            font-size: 16px;
+        }
+
+        .status-row {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            margin-bottom: 12px;
+        }
+
+        .status-row:last-child {
+            margin-bottom: 0;
+        }
+
+        .status-label {
+            color: var(--text-secondary);
+        }
+
+        .val-red { color: var(--accent-red); }
+        .val-yellow { color: var(--accent-yellow); }
+        .val-grey { color: var(--text-secondary); }
+
+        /* --- CONTENT AREA --- */
+        .content-area {
+            flex-grow: 1;
+            overflow-y: auto;
+            /* Фон в сеточку */
+            background-color: #f8fafc;
+            background-image: 
+                linear-gradient(rgba(59, 130, 246, 0.05) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(59, 130, 246, 0.05) 1px, transparent 1px);
+            background-size: 20px 20px;
+            padding: 24px;
+        }
+
+        /* Настройка скроллбара */
+        .content-area::-webkit-scrollbar {
+            width: 8px;
+        }
+        .content-area::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .content-area::-webkit-scrollbar-thumb {
+            background: #9ca3af;
+            border-radius: 4px;
+        }
+
+        /* Сетка дашборда */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 24px;
+            max-width: 1600px;
+            margin: 0 auto;
+        }
+
+        /* Панели */
+        .panel {
+            background-color: var(--bg-panel);
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+
+        .panel-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 16px;
+        }
+
+        .panel-title {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 15px;
+            font-weight: 600;
+        }
+
+        .panel-title.blue i { color: #60a5fa; }
+        .panel-title.teal i { color: var(--accent-teal); }
+        .panel-title.green i { color: var(--accent-green); }
+        .panel-title.yellow i { color: var(--accent-yellow); }
+
+        /* Внутренние темные блоки */
+        .inner-dark-box {
+            background-color: var(--bg-inner-dark);
+            border-radius: 8px;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+        }
+
+        /* Панель 1: Видеопоток */
+        .video-box {
+            height: 440px;
+            border: 1px solid rgba(59, 130, 246, 0.3);
+        }
+
+        .empty-state-icon {
+            font-size: 48px;
+            color: var(--text-secondary);
+            margin-bottom: 16px;
+            opacity: 0.7;
+        }
+
+        .empty-state-text {
+            color: var(--text-secondary);
+            font-size: 14px;
+            margin-bottom: 24px;
+        }
+
+        .btn-primary {
+            background-color: var(--accent-blue);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .btn-primary:hover {
+            background-color: var(--accent-blue-hover);
+        }
+
+        /* Панель 2: Метрики */
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+
+        .metric-card {
+            background-color: var(--bg-card-dark);
+            border-radius: 12px;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .metric-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            color: var(--text-secondary);
+        }
+
+        .metric-header .ph-eye { color: var(--accent-blue); }
+        .metric-header .ph-brain { color: var(--accent-purple); }
+        .metric-header .ph-clock { color: var(--accent-green); }
+        .metric-header .ph-database { color: var(--accent-teal); }
+
+        .metric-value {
+            font-size: 28px;
+            font-weight: 600;
+            color: var(--text-primary);
+            display: flex;
+            align-items: baseline;
+            gap: 4px;
+        }
+
+        .metric-sub {
+            font-size: 12px;
+            color: var(--text-secondary);
+            font-weight: 400;
+        }
+
+        /* Панель 3: График */
+        .chart-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .chart-btn {
+            background-color: rgba(255, 255, 255, 0.05);
+            border: none;
+            color: var(--text-secondary);
+            width: 32px;
+            height: 32px;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+
+        .chart-btn.active {
+            background-color: rgba(59, 130, 246, 0.15);
+            color: var(--accent-blue);
+        }
+
+        .chart-box {
+            height: 280px;
+        }
+        
+        .chart-empty-subtext {
+            color: var(--text-secondary);
+            font-size: 12px;
+            opacity: 0.7;
+            margin-top: 4px;
+        }
+
+        .chart-legend {
+            display: flex;
+            justify-content: center;
+            gap: 24px;
+            margin-top: 16px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            color: var(--text-secondary);
+        }
+
+        .legend-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+        }
+        .dot-blue { background-color: var(--accent-blue); }
+        .dot-teal { background-color: var(--accent-teal); }
+
+        /* Панель 4: Управление */
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+        }
+
+        .form-input {
+            width: 100%;
+            background-color: var(--bg-card-dark);
+            border: 1px solid rgba(255,255,255, 0.05);
+            color: var(--text-primary);
+            padding: 12px 16px;
+            border-radius: 8px;
+            font-size: 14px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .form-input::placeholder {
+            color: var(--text-muted);
+        }
+
+        .form-input:focus {
+            border-color: rgba(59, 130, 246, 0.5);
+        }
+
+        .btn-submit {
+            width: 100%;
+            background-color: var(--accent-blue-muted);
+            color: white;
+            border: none;
+            padding: 14px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            cursor: pointer;
+            transition: background 0.2s;
+            margin-top: 8px;
+        }
+
+        .btn-submit:hover {
+            background-color: var(--accent-blue);
+        }
+
+        /* Водяной знак в правом нижнем углу */
+        .watermark {
+            position: fixed;
+            bottom: 0;
+            right: 0;
+            background-color: #000;
+            color: white;
+            padding: 4px 12px;
+            font-size: 12px;
+            border-top-left-radius: 8px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            z-index: 100;
+        }
+        .watermark span.k {
+            background: white;
+            color: black;
+            border-radius: 50%;
+            width: 16px;
+            height: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 10px;
+        }
+
+    </style>
+</head>
+<body>
+
+    <!-- Header -->
+    <header class="header">
+        <i class="ph ph-x header-close"></i>
+        <div class="header-brand">
+            <div class="brand-icon">
+                <i class="ph ph-brain"></i>
+            </div>
+            <div class="brand-text">
+                <h1>EduEngage</h1>
+                <p>Платформа для педагогических исследований</p>
+            </div>
+        </div>
+        <div class="header-status">
+            <div class="status-dot"></div>
+            Камера выключена
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <div class="main-container">
+        
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <ul class="nav-menu">
+                <li class="nav-item active">
+                    <i class="ph ph-camera"></i>
+                    Мониторинг
+                </li>
+                <li class="nav-item">
+                    <i class="ph ph-chart-line-up"></i>
+                    Анализ данных
+                </li>
+                <li class="nav-item">
+                    <i class="ph ph-gear"></i>
+                    Настройки
+                </li>
+            </ul>
+
+            <div class="system-status">
+                <div class="system-status-header">
+                    <i class="ph ph-info"></i>
+                    Статус системы
+                </div>
+                <div class="status-row">
+                    <span class="status-label">Камера:</span>
+                    <span class="val-red">Отключена</span>
+                </div>
+                <div class="status-row">
+                    <span class="status-label">Нейросеть:</span>
+                    <span class="val-yellow">Ожидание</span>
+                </div>
+                <div class="status-row">
+                    <span class="status-label">Эксперимент:</span>
+                    <span class="val-grey">Не начат</span>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Content Area -->
+        <main class="content-area">
+            <div class="dashboard-grid">
+                
+                <!-- Panel 1: Видеопоток -->
+                <div class="panel">
+                    <div class="panel-header">
+                        <div class="panel-title blue">
+                            <i class="ph ph-video-camera"></i>
+                            Видеопоток
+                        </div>
+                    </div>
+                    <div class="inner-dark-box video-box">
+                        <i class="ph ph-video-camera-slash empty-state-icon"></i>
+                        <div class="empty-state-text">Камера не активна</div>
+                        <button class="btn-primary">
+                            <i class="ph ph-video-camera"></i>
+                            Включить камеру
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Panel 2: Метрики -->
+                <div class="panel">
+                    <div class="panel-header">
+                        <div class="panel-title teal">
+                            <i class="ph ph-activity"></i>
+                            Метрики вовлеченности
+                        </div>
+                    </div>
+                    <div class="metrics-grid">
+                        <div class="metric-card">
+                            <div class="metric-header">
+                                <i class="ph ph-eye"></i> Внимание
+                            </div>
+                            <div class="metric-value">0 <span class="metric-sub">/100</span></div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="metric-header">
+                                <i class="ph ph-brain"></i> Эмоция
+                            </div>
+                            <div class="metric-value">—</div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="metric-header">
+                                <i class="ph ph-clock"></i> Длительность
+                            </div>
+                            <div class="metric-value">00:00</div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="metric-header">
+                                <i class="ph ph-database"></i> Точек данных
+                            </div>
+                            <div class="metric-value">0</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Panel 3: График -->
+                <div class="panel">
+                    <div class="panel-header">
+                        <div class="panel-title green">
+                            <i class="ph ph-activity"></i>
+                            Динамика в реальном времени
+                        </div>
+                        <div class="chart-actions">
+                            <button class="chart-btn"><i class="ph ph-chart-bar"></i></button>
+                            <button class="chart-btn active"><i class="ph ph-activity"></i></button>
+                        </div>
+                    </div>
+                    <div class="inner-dark-box chart-box">
+                        <i class="ph ph-activity empty-state-icon" style="margin-bottom: 8px;"></i>
+                        <div class="empty-state-text" style="margin-bottom: 0;">Нет данных для отображения</div>
+                        <div class="chart-empty-subtext">Начните эксперимент для сбора метрик</div>
+                    </div>
+                    <div class="chart-legend">
+                        <div class="legend-item">
+                            <div class="legend-dot dot-blue"></div> Внимание
+                        </div>
+                        <div class="legend-item">
+                            <div class="legend-dot dot-teal"></div> Эмоциональная активность
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Panel 4: Управление -->
+                <div class="panel">
+                    <div class="panel-header">
+                        <div class="panel-title yellow">
+                            <i class="ph ph-flask"></i>
+                            Управление экспериментом
+                        </div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <div class="form-label">
+                            <i class="ph ph-user"></i> Имя испытуемого
+                        </div>
+                        <input type="text" class="form-input" placeholder="Введите имя">
+                    </div>
+
+                    <div class="form-group">
+                        <div class="form-label">
+                            <i class="ph ph-flask"></i> Тип эксперимента
+                        </div>
+                        <input type="text" class="form-input" placeholder="Например: Лекция по математике">
+                    </div>
+
+                    <button class="btn-submit">
+                        <i class="ph ph-play"></i>
+                        Начать эксперимент
+                    </button>
+                </div>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- Водяной знак сбоку как на оригинальном скриншоте (Kimi Agent) -->
+    <div class="watermark">
+        <span class="k">K</span> Kimi Agent
+    </div>
+
+</body>
+</html>
