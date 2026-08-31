@@ -1,0 +1,259 @@
+name: Temporary neuroexperiment data fetch
+
+on:
+  push:
+    branches:
+      - tmp-neuro-fetch-20260831
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fetch-public-data:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Python dependency
+        run: python -m pip install --quiet requests
+
+      - name: Inventory and download public experimental data
+        shell: bash
+        run: |
+          python - <<'PY'
+          from __future__ import annotations
+
+          import json
+          import os
+          import re
+          import time
+          import xml.etree.ElementTree as ET
+          from pathlib import Path, PurePosixPath
+          from urllib.parse import unquote, urljoin, urlparse
+
+          import requests
+
+          TOKEN = "234PEyFrE3J3FWG"
+          ORIGIN = "https://cloud.yaguar.studio"
+          BASE = f"{ORIGIN}/public.php/dav/files/{TOKEN}/"
+          OUT = Path("fetched_data")
+          RAW_XML = OUT / "dav_xml"
+          FILES = OUT / "files"
+          OUT.mkdir(exist_ok=True)
+          RAW_XML.mkdir(exist_ok=True)
+          FILES.mkdir(exist_ok=True)
+
+          session = requests.Session()
+          session.headers.update({
+              "User-Agent": "EduEngage scientific-data fetch/1.0",
+              "X-Requested-With": "XMLHttpRequest",
+          })
+
+          propfind_body = """<?xml version="1.0" encoding="UTF-8"?>
+          <d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns" xmlns:nc="http://nextcloud.org/ns">
+            <d:prop>
+              <d:displayname/>
+              <d:getcontentlength/>
+              <d:getcontenttype/>
+              <d:getlastmodified/>
+              <d:resourcetype/>
+              <oc:size/>
+              <oc:fileid/>
+              <nc:has-preview/>
+            </d:prop>
+          </d:propfind>"""
+
+          DAV = "{DAV:}"
+          OC = "{http://owncloud.org/ns}"
+
+          def safe_part(value: str) -> str:
+              value = value.replace("\\", "_").replace("/", "_")
+              value = re.sub(r"[\x00-\x1f]", "_", value).strip()
+              return value or "unnamed"
+
+          def request(method: str, url: str, **kwargs):
+              kwargs.setdefault("timeout", 90)
+              response = session.request(method, url, **kwargs)
+              if response.status_code == 401:
+                  response = session.request(method, url, auth=("anonymous", ""), **kwargs)
+              response.raise_for_status()
+              return response
+
+          def propfind(url: str, depth: str = "1"):
+              response = request(
+                  "PROPFIND",
+                  url,
+                  headers={
+                      "Depth": depth,
+                      "Content-Type": "application/xml; charset=utf-8",
+                      "X-Requested-With": "XMLHttpRequest",
+                  },
+                  data=propfind_body.encode("utf-8"),
+              )
+              return response
+
+          base_path = unquote(urlparse(BASE).path).rstrip("/") + "/"
+          queue = [BASE]
+          seen_collections = set()
+          inventory = []
+          xml_index = 0
+
+          while queue:
+              collection_url = queue.pop(0)
+              if collection_url in seen_collections:
+                  continue
+              seen_collections.add(collection_url)
+
+              response = propfind(collection_url, "1")
+              xml_index += 1
+              (RAW_XML / f"listing_{xml_index:03d}.xml").write_bytes(response.content)
+              root = ET.fromstring(response.content)
+
+              for item in root.findall(f"{DAV}response"):
+                  href_el = item.find(f"{DAV}href")
+                  if href_el is None or not href_el.text:
+                      continue
+                  href = href_el.text
+                  decoded_path = unquote(urlparse(href).path)
+                  if not decoded_path.startswith(base_path):
+                      continue
+                  rel = decoded_path[len(base_path):].strip("/")
+
+                  prop = None
+                  for propstat in item.findall(f"{DAV}propstat"):
+                      status = propstat.findtext(f"{DAV}status", "")
+                      if " 200 " in status:
+                          prop = propstat.find(f"{DAV}prop")
+                          break
+                  if prop is None:
+                      continue
+
+                  resource_type = prop.find(f"{DAV}resourcetype")
+                  is_dir = resource_type is not None and resource_type.find(f"{DAV}collection") is not None
+                  display_name = prop.findtext(f"{DAV}displayname") or (PurePosixPath(rel).name if rel else "root")
+                  size_text = prop.findtext(f"{DAV}getcontentlength") or prop.findtext(f"{OC}size") or "0"
+                  try:
+                      size = int(size_text)
+                  except (TypeError, ValueError):
+                      size = 0
+                  content_type = prop.findtext(f"{DAV}getcontenttype") or ""
+                  modified = prop.findtext(f"{DAV}getlastmodified") or ""
+                  file_id = prop.findtext(f"{OC}fileid") or ""
+                  item_url = urljoin(ORIGIN, href)
+
+                  record = {
+                      "relative_path": rel,
+                      "display_name": display_name,
+                      "is_directory": is_dir,
+                      "size_bytes": size,
+                      "content_type": content_type,
+                      "last_modified": modified,
+                      "file_id": file_id,
+                      "dav_url": item_url,
+                  }
+                  inventory.append(record)
+
+                  if is_dir and rel:
+                      queue.append(item_url if item_url.endswith("/") else item_url + "/")
+
+              time.sleep(0.2)
+
+          # Deduplicate inventory while retaining the most complete record.
+          dedup = {}
+          for item in inventory:
+              key = (item["relative_path"], item["is_directory"])
+              current = dedup.get(key)
+              if current is None or sum(bool(v) for v in item.values()) > sum(bool(v) for v in current.values()):
+                  dedup[key] = item
+          inventory = sorted(dedup.values(), key=lambda x: (not x["is_directory"], x["relative_path"].lower()))
+
+          (OUT / "inventory.json").write_text(json.dumps(inventory, ensure_ascii=False, indent=2), encoding="utf-8")
+          with (OUT / "inventory.tsv").open("w", encoding="utf-8") as fh:
+              fh.write("relative_path\tis_directory\tsize_bytes\tcontent_type\tlast_modified\n")
+              for item in inventory:
+                  fh.write(
+                      f'{item["relative_path"]}\t{item["is_directory"]}\t{item["size_bytes"]}\t'
+                      f'{item["content_type"]}\t{item["last_modified"]}\n'
+                  )
+
+          video_audio_ext = {
+              ".mp4", ".mov", ".avi", ".mkv", ".webm", ".m4v", ".mts", ".m2ts", ".wmv",
+              ".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg",
+          }
+          preferred_ext = {
+              ".csv", ".tsv", ".txt", ".json", ".xml", ".yaml", ".yml", ".log",
+              ".xlsx", ".xls", ".ods", ".pdf", ".docx",
+              ".edf", ".bdf", ".set", ".mat", ".h5", ".hdf5", ".npy", ".npz",
+              ".db", ".sqlite", ".sqlite3", ".dat", ".bin", ".zip", ".7z", ".rar",
+              ".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff",
+          }
+          per_file_limit = 80 * 1024 * 1024
+          total_limit = 220 * 1024 * 1024
+          total_downloaded = 0
+          downloads = []
+
+          files_to_consider = [item for item in inventory if not item["is_directory"] and item["relative_path"]]
+          files_to_consider.sort(key=lambda x: (Path(x["relative_path"]).suffix.lower() not in preferred_ext, x["size_bytes"]))
+
+          for item in files_to_consider:
+              rel = item["relative_path"]
+              suffix = Path(rel).suffix.lower()
+              size = item["size_bytes"]
+              reason = ""
+              if suffix in video_audio_ext:
+                  reason = "skipped_media"
+              elif size > per_file_limit:
+                  reason = "skipped_too_large"
+              elif total_downloaded + max(size, 0) > total_limit:
+                  reason = "skipped_total_limit"
+              elif suffix not in preferred_ext and size > 10 * 1024 * 1024:
+                  reason = "skipped_unknown_large"
+
+              if reason:
+                  downloads.append({**item, "status": reason})
+                  continue
+
+              local = FILES.joinpath(*[safe_part(part) for part in PurePosixPath(rel).parts])
+              local.parent.mkdir(parents=True, exist_ok=True)
+              try:
+                  response = request("GET", item["dav_url"], stream=True)
+                  written = 0
+                  with local.open("wb") as fh:
+                      for chunk in response.iter_content(chunk_size=1024 * 1024):
+                          if not chunk:
+                              continue
+                          fh.write(chunk)
+                          written += len(chunk)
+                          if written > per_file_limit or total_downloaded + written > total_limit:
+                              raise RuntimeError("download limit exceeded")
+                  total_downloaded += written
+                  downloads.append({**item, "status": "downloaded", "downloaded_bytes": written, "local_path": str(local)})
+              except Exception as exc:
+                  if local.exists():
+                      local.unlink()
+                  downloads.append({**item, "status": "error", "error": repr(exc)})
+
+          (OUT / "download_log.json").write_text(json.dumps(downloads, ensure_ascii=False, indent=2), encoding="utf-8")
+          summary = {
+              "base_url": BASE,
+              "inventory_entries": len(inventory),
+              "directories": sum(1 for x in inventory if x["is_directory"]),
+              "files": sum(1 for x in inventory if not x["is_directory"]),
+              "downloaded_files": sum(1 for x in downloads if x.get("status") == "downloaded"),
+              "downloaded_bytes": total_downloaded,
+              "skipped_or_failed": sum(1 for x in downloads if x.get("status") != "downloaded"),
+          }
+          (OUT / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
+          print(json.dumps(summary, ensure_ascii=False, indent=2))
+          PY
+
+      - name: Upload extracted data
+        uses: actions/upload-artifact@v4
+        with:
+          name: neuro-public-data
+          path: fetched_data
+          retention-days: 1
+          if-no-files-found: error
